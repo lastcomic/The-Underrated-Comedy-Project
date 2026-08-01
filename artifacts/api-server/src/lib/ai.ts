@@ -1,268 +1,390 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
-import type { CommentData } from "./youtube";
-import type { ArticleAngle } from "@workspace/db";
+import type { Candidate } from "@workspace/db";
+import type { EditorialMemory } from "@workspace/db";
 
-interface VideoContext {
-  title: string;
-  channelName: string;
-  viewCount: number;
-  likeCount: number;
-  subscriberCount: number;
-  description: string;
-  youtubePublishedAt: string;
-  durationSeconds: number;
-  transcript: string | null;
-  comments: CommentData[];
-}
+type CommentRow = { author: string; text: string; likeCount: number };
 
-export async function generateResearchSummary(ctx: VideoContext): Promise<string> {
-  const transcriptSnippet = ctx.transcript
-    ? ctx.transcript.slice(0, 3000) + (ctx.transcript.length > 3000 ? "..." : "")
-    : "No transcript available.";
-
-  const commentSample = ctx.comments
+function buildContext(candidate: Candidate) {
+  const comments = (candidate.comments as CommentRow[] | null) || [];
+  const commentSample = comments
     .slice(0, 15)
     .map((c) => `"${c.text}" (${c.likeCount} likes)`)
     .join("\n");
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-5.6-terra",
-    max_completion_tokens: 2048,
-    messages: [
-      {
-        role: "system",
-        content: `You are an editorial researcher specializing in stand-up comedy and comedy specials. You write concise, insightful research summaries for editors who are preparing to write about a comedy special.`,
-      },
-      {
-        role: "user",
-        content: `Research the comedian and comedy special based on the following data. Write a structured summary covering: (1) who the comedian is and their background, (2) what this special is about thematically, (3) the critical and audience reception based on the comments, and (4) any interesting context about how this special fits into the comedian's career or the comedy landscape.
+  const transcriptSnippet = candidate.transcript
+    ? candidate.transcript.slice(0, 3000) + (candidate.transcript.length > 3000 ? "..." : "")
+    : "No transcript available.";
 
-Title: ${ctx.title}
-Channel: ${ctx.channelName}
-Views: ${ctx.viewCount.toLocaleString()}
-Likes: ${ctx.likeCount.toLocaleString()}
-Subscribers: ${ctx.subscriberCount.toLocaleString()}
-Published: ${ctx.youtubePublishedAt}
-Duration: ${Math.round(ctx.durationSeconds / 60)} minutes
+  const specialName = candidate.specialTitle || candidate.title || "Unknown Special";
+  const comedianName = candidate.comedianName || candidate.channelName || "Unknown Comedian";
+  const views = candidate.viewCount?.toLocaleString() ?? "unknown";
+  const subs = candidate.subscriberCount?.toLocaleString() ?? "unknown";
+  const likes = candidate.likeCount?.toLocaleString() ?? "unknown";
+  const published = candidate.youtubePublishedAt ?? "unknown";
+  const duration = candidate.durationSeconds
+    ? `${Math.floor(candidate.durationSeconds / 60)} minutes`
+    : "unknown";
 
-Description:
-${ctx.description.slice(0, 500)}
+  return { specialName, comedianName, views, subs, likes, published, duration, transcriptSnippet, commentSample };
+}
+
+export interface ResearchResult {
+  factualSummary: string;
+  careerContext: string;
+  releaseContext: string;
+  existingCoverage: string;
+  viewerReactionThemes: string;
+  distinctiveQualities: string;
+  whyOverlooked: string;
+  idealAudience: string;
+  comparablePerformers: string;
+  potentialAngles: Array<{ title: string; description: string }>;
+  claimsRequiringVerification: string;
+  sources: Array<{ url: string; title: string }>;
+}
+
+export async function generateResearchPacket(
+  candidate: Candidate,
+): Promise<ResearchResult> {
+  const ctx = buildContext(candidate);
+
+  const prompt = `You are a senior editorial researcher specializing in stand-up comedy. Your job is to build a thorough research packet for an editor who will write a critical article about a comedy special. 
+
+IMPORTANT RULES:
+- Never invent facts, quotes, credits, statistics, reviews, or audience reactions.
+- Clearly separate verified facts from analysis/inference.
+- Flag any claim that requires human verification.
+- Be specific, not generic.
+
+SPECIAL: "${ctx.specialName}"
+COMEDIAN: ${ctx.comedianName}
+Views: ${ctx.views} | Subscribers: ${ctx.subs} | Likes: ${ctx.likes}
+Published: ${ctx.published} | Duration: ${ctx.duration}
+Description: ${candidate.description?.slice(0, 400) || "Not available"}
 
 Transcript excerpt:
-${transcriptSnippet}
+${ctx.transcriptSnippet}
 
-Top comments:
-${commentSample || "No comments available."}
+Top viewer comments:
+${ctx.commentSample || "No comments available."}
 
-Write a 300-400 word research summary for an editorial team.`,
-      },
+Editor's notes: ${candidate.editorNotes || "None provided."}
+
+Respond with a JSON object exactly matching this structure:
+{
+  "factualSummary": "2-3 paragraphs of verified facts only",
+  "careerContext": "Where this fits in the comedian's career trajectory",
+  "releaseContext": "What was happening in comedy/culture when this released",
+  "existingCoverage": "What critical coverage exists (or note if minimal)",
+  "viewerReactionThemes": "Common themes in how audiences respond",
+  "distinctiveQualities": "What makes the comedic voice or craft distinctive",
+  "whyOverlooked": "Most likely reasons this hasn't reached its deserved audience",
+  "idealAudience": "Who would most appreciate this and why",
+  "comparablePerformers": "2-3 comparable comedians or specials with brief explanation",
+  "potentialAngles": [
+    {"title": "Angle title", "description": "One sentence angle description"},
+    {"title": "Angle title", "description": "One sentence angle description"},
+    {"title": "Angle title", "description": "One sentence angle description"},
+    {"title": "Angle title", "description": "One sentence angle description"}
+  ],
+  "claimsRequiringVerification": "List any specific claims in this packet that need human fact-checking",
+  "sources": [
+    {"url": "https://youtube.com/watch?v=${candidate.youtubeId}", "title": "YouTube video"},
+    {"url": "https://www.youtube.com/channel/${candidate.channelId || 'unknown'}", "title": "Channel page"}
+  ]
+}`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-5.6-terra",
+    max_completion_tokens: 3000,
+    messages: [
+      { role: "system", content: "You are a rigorous editorial researcher. Always respond with valid JSON only. No markdown fences." },
+      { role: "user", content: prompt },
     ],
   });
 
-  return response.choices[0]?.message?.content || "Research summary unavailable.";
+  const text = response.choices[0]?.message?.content || "{}";
+  try {
+    const parsed = JSON.parse(text) as ResearchResult;
+    // Ensure required fields
+    return {
+      factualSummary: parsed.factualSummary || "",
+      careerContext: parsed.careerContext || "",
+      releaseContext: parsed.releaseContext || "",
+      existingCoverage: parsed.existingCoverage || "",
+      viewerReactionThemes: parsed.viewerReactionThemes || "",
+      distinctiveQualities: parsed.distinctiveQualities || "",
+      whyOverlooked: parsed.whyOverlooked || "",
+      idealAudience: parsed.idealAudience || "",
+      comparablePerformers: parsed.comparablePerformers || "",
+      potentialAngles: parsed.potentialAngles || [],
+      claimsRequiringVerification: parsed.claimsRequiringVerification || "",
+      sources: parsed.sources || [],
+    };
+  } catch {
+    return {
+      factualSummary: text.slice(0, 500),
+      careerContext: "", releaseContext: "", existingCoverage: "",
+      viewerReactionThemes: "", distinctiveQualities: "", whyOverlooked: "",
+      idealAudience: "", comparablePerformers: "", potentialAngles: [],
+      claimsRequiringVerification: "", sources: [],
+    };
+  }
 }
 
-export interface UnderratedResult {
-  score: number;
-  explanation: string;
+export interface ScoreRecommendation {
+  comedyDistinction: number;
+  audienceEnthusiasm: number;
+  lackOfCoverage: number;
+  shelfLife: number;
+  careerContext: number;
+  discoverability: number;
+  editorialConfidence: number;
+  total: number;
+  rationale: string;
 }
 
-export async function calculateUnderratedScore(ctx: VideoContext): Promise<UnderratedResult> {
-  // Calculate raw score components
-  const publishedDate = new Date(ctx.youtubePublishedAt);
+export async function recommendScore(
+  candidate: Candidate,
+  researchSummary: string,
+): Promise<ScoreRecommendation> {
+  const ctx = buildContext(candidate);
+
+  const publishedDate = new Date(candidate.youtubePublishedAt || Date.now());
   const ageInDays = Math.max(1, (Date.now() - publishedDate.getTime()) / (1000 * 60 * 60 * 24));
+  const viewToSubRatio = (candidate.subscriberCount || 1) > 0
+    ? (candidate.viewCount || 0) / (candidate.subscriberCount || 1)
+    : 1;
 
-  // View-to-subscriber ratio: lower ratio = more underrated
-  const viewToSubRatio = ctx.subscriberCount > 0 ? ctx.viewCount / ctx.subscriberCount : 1;
-  // Normalize: ratio < 0.1 = very underrated (score 80+), ratio > 5 = well-known (score 20-)
-  const ratioScore = Math.max(0, Math.min(100, 100 - (viewToSubRatio / 5) * 100));
+  const prompt = `You are an editorial analyst for "The Underrated Comedy Project." Score this comedy special on each dimension. Be critical and specific — don't inflate scores. Each dimension has a max value shown.
 
-  // Like rate: high engagement relative to views suggests quality despite low reach
-  const likeRate = ctx.viewCount > 0 ? ctx.likeCount / ctx.viewCount : 0;
-  // Normalize: 5%+ like rate = high quality signal
-  const engagementScore = Math.min(100, (likeRate / 0.05) * 50);
+SPECIAL: "${ctx.specialName}" by ${ctx.comedianName}
+Views: ${ctx.views} | Subscribers: ${ctx.subs} | Likes: ${ctx.likes}
+Age: ${Math.round(ageInDays)} days | View/Sub ratio: ${viewToSubRatio.toFixed(2)}
+Published: ${ctx.published}
 
-  // Age factor: older content with low views is more underrated
-  const ageFactor = Math.min(1, ageInDays / 365);
-  const ageScore = ageFactor * 30;
+Research summary:
+${researchSummary.slice(0, 800)}
 
-  // Raw weighted score
-  const rawScore = ratioScore * 0.5 + engagementScore * 0.3 + ageScore * 0.2;
-  const score = Math.round(Math.max(0, Math.min(100, rawScore)));
+SCORING DIMENSIONS (recommend a value within each range):
+1. comedy_distinction (0–25): Is the comedic voice genuinely distinctive?
+2. audience_enthusiasm (0–20): How enthusiastic is the existing audience response?
+3. lack_of_coverage (0–15): How absent is meaningful critical/mainstream coverage? (15 = almost none, 0 = well covered)
+4. shelf_life (0–15): How likely is this to remain worth watching in years?
+5. career_context (0–10): Does this represent a meaningful career moment?
+6. discoverability (0–10): How easy/hard is it to stumble upon this legitimately?
+7. editorial_confidence (0–5): How confident are you in this recommendation?
 
-  // AI explanation
+Respond with JSON only:
+{
+  "comedyDistinction": <number 0-25>,
+  "audienceEnthusiasm": <number 0-20>,
+  "lackOfCoverage": <number 0-15>,
+  "shelfLife": <number 0-15>,
+  "careerContext": <number 0-10>,
+  "discoverability": <number 0-10>,
+  "editorialConfidence": <number 0-5>,
+  "rationale": "2-3 sentences explaining the overall score"
+}`;
+
   const response = await openai.chat.completions.create({
     model: "gpt-5.6-terra",
     max_completion_tokens: 512,
     messages: [
-      {
-        role: "system",
-        content: `You are an editorial analyst who explains why comedy specials are underrated or overrated. Be direct, specific, and insightful.`,
-      },
-      {
-        role: "user",
-        content: `A comedy special has been given an Underrated Score of ${score}/100. Explain in 2-3 sentences why this score makes sense, referencing the actual data below.
-
-Title: ${ctx.title}
-Comedian: ${ctx.channelName}
-Views: ${ctx.viewCount.toLocaleString()}
-Subscribers: ${ctx.subscriberCount.toLocaleString()}
-Likes: ${ctx.likeCount.toLocaleString()}
-Published: ${ctx.youtubePublishedAt} (${Math.round(ageInDays)} days ago)
-View-to-subscriber ratio: ${viewToSubRatio.toFixed(2)}
-Like rate: ${(likeRate * 100).toFixed(1)}%
-
-Score interpretation: 0-40 = widely seen / possibly overhyped, 41-65 = moderate reach, 66-100 = genuine hidden gem.`,
-      },
-    ],
-  });
-
-  const explanation = response.choices[0]?.message?.content || `Underrated Score: ${score}/100.`;
-
-  return { score, explanation };
-}
-
-export async function generateArticleAngles(ctx: VideoContext, researchSummary: string): Promise<ArticleAngle[]> {
-  const response = await openai.chat.completions.create({
-    model: "gpt-5.6-terra",
-    max_completion_tokens: 1024,
-    messages: [
-      {
-        role: "system",
-        content: `You are a senior comedy critic and editor. You generate distinct, compelling article angles for writing about comedy specials. Each angle should be a genuinely different way to approach the piece.`,
-      },
-      {
-        role: "user",
-        content: `Generate exactly 4 distinct article angles for writing about this comedy special. Each angle should have a specific hook and a different editorial lens. Respond as JSON: { "angles": [{ "title": "...", "description": "..." }] }
-
-Special: ${ctx.title}
-Comedian: ${ctx.channelName}
-Research: ${researchSummary.slice(0, 800)}`,
-      },
+      { role: "system", content: "Respond with valid JSON only. No markdown." },
+      { role: "user", content: prompt },
     ],
   });
 
   try {
-    const content = response.choices[0]?.message?.content || "{}";
-    const parsed = JSON.parse(content) as { angles?: ArticleAngle[] };
-    return (parsed.angles || []).slice(0, 5);
+    const parsed = JSON.parse(response.choices[0]?.message?.content || "{}") as ScoreRecommendation;
+    const total = (parsed.comedyDistinction || 0) + (parsed.audienceEnthusiasm || 0) +
+      (parsed.lackOfCoverage || 0) + (parsed.shelfLife || 0) + (parsed.careerContext || 0) +
+      (parsed.discoverability || 0) + (parsed.editorialConfidence || 0);
+    return { ...parsed, total };
   } catch {
-    return [
-      { title: "The Hidden Gem", description: "Why this special deserves a much wider audience." },
-      { title: "The Comedian's Voice", description: "What makes this comedian's perspective unique." },
-    ];
+    return {
+      comedyDistinction: 12, audienceEnthusiasm: 10, lackOfCoverage: 8,
+      shelfLife: 8, careerContext: 5, discoverability: 5, editorialConfidence: 3,
+      total: 51, rationale: "Score estimated from available data.",
+    };
   }
 }
 
-export async function generateArticleDraft(
-  ctx: VideoContext,
-  researchSummary: string,
-  angle: ArticleAngle,
-  underratedScore: number,
-): Promise<{ headline: string; content: string }> {
-  const response = await openai.chat.completions.create({
-    model: "gpt-5.6-terra",
-    max_completion_tokens: 2048,
-    messages: [
-      {
-        role: "system",
-        content: `You are a comedy critic writing for a serious editorial publication that champions overlooked stand-up specials. Your writing is intelligent, specific, and avoids both puff-piece praise and cheap cynicism. Write in a clean, confident editorial voice.`,
-      },
-      {
-        role: "user",
-        content: `Write an approximately 800-word editorial article about this comedy special. Use the angle provided as your editorial lens.
+export interface ArticleDraft {
+  headlineOptions: string[];
+  headline: string;
+  searchTitle: string;
+  metaDescription: string;
+  openingHook: string;
+  content: string;
+  keyTakeaway: string;
+  disclosureNote: string;
+}
 
-Special: ${ctx.title}
-Comedian: ${ctx.channelName}
-Underrated Score: ${underratedScore}/100
-Published: ${ctx.youtubePublishedAt}
-Duration: ${Math.round(ctx.durationSeconds / 60)} minutes
+export async function generateArticleDraft(
+  candidate: Candidate,
+  researchSummary: string,
+  format: string,
+  angle: string,
+  totalScore: number,
+  memoryEntries: EditorialMemory[],
+): Promise<ArticleDraft> {
+  const ctx = buildContext(candidate);
+
+  const memoryGuidance = memoryEntries.length > 0
+    ? "\n\nEDITOR'S STYLE MEMORY (apply these lessons):\n" +
+      memoryEntries.map((m) => `- [${m.category}] ${m.lesson}${m.example ? ` (e.g., "${m.example}")` : ""}`).join("\n")
+    : "";
+
+  const formatGuides: Record<string, string> = {
+    full_review: "Write a full critical review (900–1,200 words): assessment of craft, material, performance, and verdict.",
+    why_deserves_audience: "Write a persuasive piece (900–1,100 words) making the case for why this deserves more attention.",
+    comedian_profile: "Write a profile (1,000–1,400 words) of the comedian using this special as the anchor.",
+    craft_analysis: "Write a craft-focused analysis (900–1,200 words) of technique, structure, and comedic voice.",
+    curated_list: "Write a curated recommendation piece (800–1,000 words) that places this alongside 3–4 comparable specials.",
+    watch_next: "Write a 'watch this next' recommendation (600–900 words): sharp, pointed, no padding.",
+    comedy_history: "Write a comedy history piece (1,000–1,500 words) placing this in a broader historical context.",
+  };
+
+  const formatGuide = formatGuides[format] || formatGuides.full_review;
+
+  const prompt = `You are a senior comedy critic writing for The Underrated Comedy Project — an independent editorial publication that champions overlooked stand-up specials. Your writing is intelligent, specific, and honest. You write like a respected critic, not a promoter.
+
+WRITING STANDARDS:
+- Intelligent, conversational, specific, curious, respectful
+- Editorial rather than promotional
+- Never use: generic praise, clickbait, fake enthusiasm, marketing clichés, unsupported declarations, excessive adjectives, AI-sounding summaries
+- Always: be specific to THIS special and THIS comedian${memoryGuidance}
+
+FORMAT: ${formatGuide}
+
+SPECIAL: "${ctx.specialName}" by ${ctx.comedianName}
+Underrated Score: ${totalScore}/100
+Published: ${ctx.published} | Duration: ${ctx.duration}
+Views: ${ctx.views} | Subscribers: ${ctx.subs}
 
 Research:
 ${researchSummary}
 
-Article angle:
-Title: ${angle.title}
-Description: ${angle.description}
+Chosen angle: ${angle || "Best editorial judgment"}
 
-Respond as JSON: { "headline": "...", "content": "..." }
-The headline should be specific and editorial — not generic. The content should be a full article with a strong opening, developed argument, and memorable close.`,
-      },
+Respond with JSON only:
+{
+  "headlineOptions": ["Headline 1", "Headline 2", "Headline 3", "Headline 4", "Headline 5"],
+  "headline": "Best headline option",
+  "searchTitle": "SEO-optimized title (60 chars max)",
+  "metaDescription": "Meta description (155 chars max)",
+  "openingHook": "The opening paragraph only (2-3 sentences, strong hook)",
+  "content": "Full article body (opening hook + article body, properly paragraphed with \\n\\n between paragraphs)",
+  "keyTakeaway": "One-sentence key takeaway for a callout box",
+  "disclosureNote": "AI-assisted research and drafting. All facts verified by the editor before publication."
+}`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-5.6-terra",
+    max_completion_tokens: 3000,
+    messages: [
+      { role: "system", content: "Respond with valid JSON only. No markdown fences." },
+      { role: "user", content: prompt },
     ],
   });
 
   try {
-    const text = response.choices[0]?.message?.content || "{}";
-    const parsed = JSON.parse(text) as { headline?: string; content?: string };
+    const parsed = JSON.parse(response.choices[0]?.message?.content || "{}") as ArticleDraft;
     return {
-      headline: parsed.headline || ctx.title,
-      content: parsed.content || "Article draft unavailable.",
+      headlineOptions: parsed.headlineOptions || [],
+      headline: parsed.headline || ctx.specialName,
+      searchTitle: parsed.searchTitle || ctx.specialName,
+      metaDescription: parsed.metaDescription || "",
+      openingHook: parsed.openingHook || "",
+      content: parsed.content || "",
+      keyTakeaway: parsed.keyTakeaway || "",
+      disclosureNote: parsed.disclosureNote || "AI-assisted research and drafting. All facts verified by the editor before publication.",
     };
   } catch {
-    const raw = response.choices[0]?.message?.content || "";
     return {
-      headline: ctx.title,
-      content: raw || "Article draft unavailable.",
+      headlineOptions: [`The Case for ${ctx.specialName}`],
+      headline: `The Case for ${ctx.specialName}`,
+      searchTitle: ctx.specialName,
+      metaDescription: `A critical look at ${ctx.specialName} by ${ctx.comedianName}.`,
+      openingHook: "",
+      content: response.choices[0]?.message?.content || "",
+      keyTakeaway: "",
+      disclosureNote: "AI-assisted research and drafting.",
     };
   }
 }
 
-export async function generateSocialContent(
-  title: string,
-  channelName: string,
+const SOCIAL_TYPES = [
+  "facebook", "linkedin", "newsletter", "youtube_community",
+  "instagram_carousel", "video_script", "quote_graphic",
+  "quote_graphic_2", "quote_graphic_3",
+  "discussion_question", "discussion_question_2", "discussion_question_3",
+] as const;
+
+export async function generateSocialAssets(
   headline: string,
   content: string,
-  underratedScore: number,
-  slug: string | null,
-): Promise<{ twitterThread: string; instagramCaption: string; teaserBlurb: string }> {
-  const articleUrl = slug ? `/articles/${slug}` : "";
+  specialName: string,
+  comedianName: string,
+  totalScore: number,
+  articleSlug: string | null,
+): Promise<Array<{ type: string; content: string }>> {
+  const articleUrl = articleSlug
+    ? `https://underrated.comedy/articles/${articleSlug}`
+    : "https://underrated.comedy";
+
+  const prompt = `You are a social media editor for The Underrated Comedy Project. Write copy that is smart and specific — not clickbait, not generic, not promotional-sounding.
+
+Article headline: ${headline}
+Special: ${specialName} by ${comedianName}
+Underrated Score: ${totalScore}/100
+Article URL: ${articleUrl}
+Article excerpt: ${content.slice(0, 600)}
+
+Generate social copy for each format. Respond with JSON only:
+{
+  "facebook": "Facebook post (2-3 paragraphs, conversational, specific to the special)",
+  "linkedin": "LinkedIn post (craft-focused angle, 200-300 words)",
+  "newsletter": "Newsletter version (300-400 words, personal editor voice)",
+  "youtube_community": "YouTube community post (1-2 paragraphs, direct address to comedy fans)",
+  "instagram_carousel": "Instagram carousel copy (slide 1: hook, slide 2-4: key points, slide 5: CTA)",
+  "video_script": "60-second narrated video script with clear pacing markers [PAUSE], [CUT]",
+  "quote_graphic_1": "Short pull quote from the article or about the special (max 120 chars)",
+  "quote_graphic_2": "Second pull quote (max 120 chars)",
+  "quote_graphic_3": "Third pull quote (max 120 chars)",
+  "discussion_question_1": "Discussion question for audience engagement",
+  "discussion_question_2": "Second discussion question",
+  "discussion_question_3": "Third discussion question"
+}`;
 
   const response = await openai.chat.completions.create({
     model: "gpt-5.6-terra",
-    max_completion_tokens: 1024,
+    max_completion_tokens: 2000,
     messages: [
-      {
-        role: "system",
-        content: `You are a social media editor for a comedy criticism publication. Write punchy, intelligent social copy that drives clicks without being clickbait.`,
-      },
-      {
-        role: "user",
-        content: `Write social media content for this article about a comedy special.
-
-Special: ${title}
-Comedian: ${channelName}
-Headline: ${headline}
-Underrated Score: ${underratedScore}/100
-Article excerpt: ${content.slice(0, 600)}
-${articleUrl ? `Article URL: ${articleUrl}` : ""}
-
-Respond as JSON:
-{
-  "twitterThread": "Opening tweet (max 280 chars) that hooks, does not use hashtags",
-  "instagramCaption": "2-3 short paragraphs, conversational, ends with a call to action",
-  "teaserBlurb": "One punchy sentence (max 120 chars) for use in newsletters and previews"
-}`,
-      },
+      { role: "system", content: "Respond with valid JSON only. No markdown fences." },
+      { role: "user", content: prompt },
     ],
   });
 
   try {
-    const text = response.choices[0]?.message?.content || "{}";
-    const parsed = JSON.parse(text) as {
-      twitterThread?: string;
-      instagramCaption?: string;
-      teaserBlurb?: string;
-    };
-    return {
-      twitterThread: parsed.twitterThread || "",
-      instagramCaption: parsed.instagramCaption || "",
-      teaserBlurb: parsed.teaserBlurb || "",
-    };
+    const parsed = JSON.parse(response.choices[0]?.message?.content || "{}") as Record<string, string>;
+    return [
+      { type: "facebook", content: parsed.facebook || "" },
+      { type: "linkedin", content: parsed.linkedin || "" },
+      { type: "newsletter", content: parsed.newsletter || "" },
+      { type: "youtube_community", content: parsed.youtube_community || "" },
+      { type: "instagram_carousel", content: parsed.instagram_carousel || "" },
+      { type: "video_script", content: parsed.video_script || "" },
+      { type: "quote_graphic", content: parsed.quote_graphic_1 || "" },
+      { type: "quote_graphic", content: parsed.quote_graphic_2 || "" },
+      { type: "quote_graphic", content: parsed.quote_graphic_3 || "" },
+      { type: "discussion_question", content: parsed.discussion_question_1 || "" },
+      { type: "discussion_question", content: parsed.discussion_question_2 || "" },
+      { type: "discussion_question", content: parsed.discussion_question_3 || "" },
+    ].filter((a) => a.content);
   } catch {
-    return {
-      twitterThread: `${headline} — ${title} deserves your attention.`,
-      instagramCaption: `We wrote about ${title} by ${channelName}. Read it.`,
-      teaserBlurb: `${channelName}'s ${title} is better than you think.`,
-    };
+    return [];
   }
 }

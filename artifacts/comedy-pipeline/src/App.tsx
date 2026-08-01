@@ -1,51 +1,77 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from '@/components/ui/toaster';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import NotFound from '@/pages/not-found';
-import { Route, Switch, Router as WouterRouter } from 'wouter';
+import React from "react";
+import { Route, Switch, useLocation } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useAdminMe } from "@workspace/api-client-react";
 
-import { AppLayout } from '@/layout/AppLayout';
-import Dashboard from '@/pages/Dashboard';
-import PipelineView from '@/pages/PipelineView';
-import ArticleEditor from '@/pages/ArticleEditor';
-import SocialContent from '@/pages/SocialContent';
-import PublicArticle from '@/pages/PublicArticle';
+import { Home } from "./pages/Home";
+import { PublicArticle } from "./pages/PublicArticle";
+import { Login } from "./pages/Login";
+import { Dashboard } from "./pages/Dashboard";
+import { Inbox } from "./pages/Inbox";
+import { CandidateWorkspace } from "./pages/CandidateWorkspace";
+import { Drafts } from "./pages/Drafts";
+import { Memory } from "./pages/Memory";
+import { AdminLayout } from "./layout/AdminLayout";
 
 const queryClient = new QueryClient();
 
-function Router() {
+function AdminRoute({ component: Component }: { component: React.ComponentType<any> }) {
+  const { data: user, isLoading } = useAdminMe();
+  const [, setLocation] = useLocation();
+
+  React.useEffect(() => {
+    if (!isLoading && !user?.authenticated) {
+      setLocation("/login");
+    }
+  }, [isLoading, user?.authenticated, setLocation]);
+
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center font-mono text-sm text-muted-foreground">Loading...</div>;
+  }
+
+  if (!user?.authenticated) {
+    return null;
+  }
+
   return (
-    <Switch>
-      <Route path="/articles/:slug" component={PublicArticle} />
-      
-      <Route path="/">
-        <AppLayout>
-          <Switch>
-            <Route path="/" component={Dashboard} />
-            <Route path="/projects/:id" component={PipelineView} />
-            <Route path="/projects/:id/article" component={ArticleEditor} />
-            <Route path="/projects/:id/social" component={SocialContent} />
-            <Route component={NotFound} />
-          </Switch>
-        </AppLayout>
-      </Route>
-      
-      <Route component={NotFound} />
-    </Switch>
+    <AdminLayout>
+      <Component />
+    </AdminLayout>
   );
 }
 
-function App() {
+export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route path="/articles/:slug" component={PublicArticle} />
+        <Route path="/login" component={Login} />
+        
+        <Route path="/admin">
+          {() => <AdminRoute component={Dashboard} />}
+        </Route>
+        <Route path="/admin/inbox">
+          {() => <AdminRoute component={Inbox} />}
+        </Route>
+        <Route path="/admin/candidates/:id">
+          {() => <AdminRoute component={CandidateWorkspace} />}
+        </Route>
+        <Route path="/admin/drafts">
+          {() => <AdminRoute component={Drafts} />}
+        </Route>
+        <Route path="/admin/memory">
+          {() => <AdminRoute component={Memory} />}
+        </Route>
+
+        <Route>
+          {() => (
+            <div className="min-h-screen flex items-center justify-center font-serif text-2xl">
+              404 - Not Found
+            </div>
+          )}
+        </Route>
+      </Switch>
     </QueryClientProvider>
   );
 }
-
-export default App;

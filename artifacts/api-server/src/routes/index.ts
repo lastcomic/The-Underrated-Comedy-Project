@@ -1,16 +1,24 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
-import projectsRouter from "./projects";
+import authRouter from "./auth";
+import candidatesRouter from "./candidates";
+import researchRouter from "./research";
+import scoresRouter from "./scores";
 import articlesRouter from "./articles";
 import socialRouter from "./social";
-import statsRouter from "./stats";
+import memoryRouter from "./memory";
+import publicRouter from "./public";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
-router.use(projectsRouter);
+router.use(authRouter);
+router.use(candidatesRouter);
+router.use(researchRouter);
+router.use(scoresRouter);
 router.use(articlesRouter);
 router.use(socialRouter);
-router.use(statsRouter);
+router.use(memoryRouter);
+router.use(publicRouter);
 
 export default router;

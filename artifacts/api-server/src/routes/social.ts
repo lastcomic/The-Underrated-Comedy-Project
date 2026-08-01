@@ -1,116 +1,65 @@
 import { Router, type IRouter } from "express";
-import { db, projectsTable, articlesTable, socialContentTable } from "@workspace/db";
+import { db, socialAssetsTable, articlesTable, candidatesTable, scoresTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import {
-  GetSocialContentParams,
-  GetSocialContentResponse,
-  GenerateSocialContentParams,
-  GenerateSocialContentResponse,
-} from "@workspace/api-zod";
-import { generateSocialContent } from "../lib/ai";
+import { requireAuth } from "../lib/auth";
+import { generateSocialAssets } from "../lib/ai";
 
 const router: IRouter = Router();
 
-function parseId(param: string | string[]): number {
-  const raw = Array.isArray(param) ? param[0] : param;
-  return parseInt(raw, 10);
+function parseId(p: string | string[]) {
+  return parseInt(Array.isArray(p) ? p[0] : p, 10);
 }
 
-function serializeSocial(social: typeof socialContentTable.$inferSelect) {
-  return {
-    ...social,
-    createdAt: social.createdAt.toISOString(),
-    updatedAt: social.updatedAt.toISOString(),
-  };
+function serializeAsset(a: typeof socialAssetsTable.$inferSelect) {
+  return { ...a, createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString() };
 }
 
-router.get("/projects/:id/social", async (req, res): Promise<void> => {
-  const params = GetSocialContentParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: "Invalid project ID" });
-    return;
-  }
+router.get("/candidates/:id/social", requireAuth, async (req, res): Promise<void> => {
+  const candidateId = parseId(req.params.id);
+  const [article] = await db.select().from(articlesTable).where(eq(articlesTable.candidateId, candidateId));
+  if (!article) { res.status(404).json({ error: "No article for this candidate" }); return; }
 
-  const id = parseId(req.params.id);
-  const [social] = await db
-    .select()
-    .from(socialContentTable)
-    .where(eq(socialContentTable.projectId, id));
-
-  if (!social) {
-    res.status(404).json({ error: "Social content not found for this project" });
-    return;
-  }
-
-  res.json(GetSocialContentResponse.parse(serializeSocial(social)));
+  const assets = await db.select().from(socialAssetsTable).where(eq(socialAssetsTable.articleId, article.id));
+  res.json(assets.map(serializeAsset));
 });
 
-router.post("/projects/:id/social/generate", async (req, res): Promise<void> => {
-  const params = GenerateSocialContentParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: "Invalid project ID" });
+router.post("/candidates/:id/social/generate", requireAuth, async (req, res): Promise<void> => {
+  const candidateId = parseId(req.params.id);
+
+  const [candidate, article, scoreRow] = await Promise.all([
+    db.select().from(candidatesTable).where(eq(candidatesTable.id, candidateId)).then((r) => r[0]),
+    db.select().from(articlesTable).where(eq(articlesTable.candidateId, candidateId)).then((r) => r[0]),
+    db.select().from(scoresTable).where(eq(scoresTable.candidateId, candidateId)).then((r) => r[0]),
+  ]);
+
+  if (!candidate || !article) {
+    res.status(404).json({ error: "Candidate or article not found" });
     return;
   }
 
-  const id = parseId(req.params.id);
-
-  const [project] = await db
-    .select()
-    .from(projectsTable)
-    .where(eq(projectsTable.id, id));
-
-  if (!project) {
-    res.status(404).json({ error: "Project not found" });
-    return;
-  }
-
-  const [article] = await db
-    .select()
-    .from(articlesTable)
-    .where(eq(articlesTable.projectId, id));
-
-  const generated = await generateSocialContent(
-    project.title || "Comedy Special",
-    project.channelName || "Unknown Comedian",
-    article?.headline || project.title || "Comedy Special",
-    article?.content || "",
-    project.underratedScore || 0,
-    article?.slug || null,
+  const generated = await generateSocialAssets(
+    article.headline || candidate.title || "Comedy Special",
+    article.content || "",
+    candidate.specialTitle || candidate.title || "Comedy Special",
+    candidate.comedianName || candidate.channelName || "Unknown Comedian",
+    scoreRow?.total ?? 0,
+    article.slug || null,
   );
 
-  const [existing] = await db
-    .select()
-    .from(socialContentTable)
-    .where(eq(socialContentTable.projectId, id));
+  // Delete old assets and insert new ones
+  await db.delete(socialAssetsTable).where(eq(socialAssetsTable.articleId, article.id));
+  const inserted = generated.length > 0
+    ? await db.insert(socialAssetsTable).values(
+        generated.map((g) => ({
+          articleId: article.id,
+          type: g.type as any,
+          content: g.content,
+          status: "draft" as const,
+        }))
+      ).returning()
+    : [];
 
-  let social: typeof socialContentTable.$inferSelect;
-
-  if (existing) {
-    const [updated] = await db
-      .update(socialContentTable)
-      .set({
-        twitterThread: generated.twitterThread,
-        instagramCaption: generated.instagramCaption,
-        teaserBlurb: generated.teaserBlurb,
-        updatedAt: new Date(),
-      })
-      .where(eq(socialContentTable.id, existing.id))
-      .returning();
-    social = updated;
-  } else {
-    const [inserted] = await db
-      .insert(socialContentTable)
-      .values({
-        projectId: id,
-        twitterThread: generated.twitterThread,
-        instagramCaption: generated.instagramCaption,
-        teaserBlurb: generated.teaserBlurb,
-      })
-      .returning();
-    social = inserted;
-  }
-
-  res.json(GenerateSocialContentResponse.parse(serializeSocial(social)));
+  res.json(inserted.map(serializeAsset));
 });
 
 export default router;
