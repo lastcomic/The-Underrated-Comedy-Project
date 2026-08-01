@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Comedy Special Editorial Pipeline"
+description = "A private editorial tool for processing YouTube comedy specials into editorial packages. Editors paste a YouTube link and the app automatically pulls video data, transcripts, and comments; researches the comedian; calculates an Underrated Score; generates article angles; and drafts a full article ready for review and publishing with social media copy."
+version = "1.0.0"
+id = "artifacts/comedy-pipeline"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21981
+
+[services.development]
+run = "pnpm --filter @workspace/comedy-pipeline run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/comedy-pipeline", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/comedy-pipeline/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21981"
+BASE_PATH = "/"

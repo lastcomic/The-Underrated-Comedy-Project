@@ -3,13 +3,22 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Comedy Special Editorial Pipeline API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: projects
+    description: Editorial pipeline projects
+  - name: articles
+    description: Article management
+  - name: social
+    description: Social media content
+  - name: stats
+    description: Dashboard statistics
+
 paths:
   /healthz:
     get:
@@ -24,6 +33,275 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List all projects
+      responses:
+        "200":
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Create a new pipeline project from a YouTube URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Created project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Invalid YouTube URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}:
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Get a project by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Project details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProject
+      tags: [projects]
+      summary: Delete a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Deleted
+
+  /projects/{id}/run:
+    post:
+      operationId: runPipeline
+      tags: [projects]
+      summary: Start or resume the pipeline for a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Pipeline started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/article:
+    get:
+      operationId: getArticle
+      tags: [articles]
+      summary: Get the article for a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateArticle
+      tags: [articles]
+      summary: Update the article draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleUpdate"
+      responses:
+        "200":
+          description: Updated article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/article/publish:
+    post:
+      operationId: publishArticle
+      tags: [articles]
+      summary: Publish the article (makes it publicly accessible)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Published article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/social:
+    get:
+      operationId: getSocialContent
+      tags: [social]
+      summary: Get social media content for a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Social content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialContent"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/social/generate:
+    post:
+      operationId: generateSocialContent
+      tags: [social]
+      summary: Generate social media content for a project using AI
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Generated social content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialContent"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /articles/{slug}:
+    get:
+      operationId: getPublicArticle
+      tags: [articles]
+      summary: Get a published article by slug (public, no auth required)
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Published article with project metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicArticle"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /stats:
+    get:
+      operationId: getDashboardStats
+      tags: [stats]
+      summary: Get aggregate dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +312,202 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    ArticleAngle:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+      required:
+        - title
+        - description
+
+    CommentData:
+      type: object
+      properties:
+        author:
+          type: string
+        text:
+          type: string
+        likeCount:
+          type: number
+      required:
+        - author
+        - text
+        - likeCount
+
+    Project:
+      type: object
+      properties:
+        id:
+          type: number
+        youtubeUrl:
+          type: string
+        youtubeId:
+          type: string
+        title:
+          type: ["string", "null"]
+        channelName:
+          type: ["string", "null"]
+        channelId:
+          type: ["string", "null"]
+        viewCount:
+          type: ["number", "null"]
+        likeCount:
+          type: ["number", "null"]
+        subscriberCount:
+          type: ["number", "null"]
+        description:
+          type: ["string", "null"]
+        youtubePublishedAt:
+          type: ["string", "null"]
+        thumbnailUrl:
+          type: ["string", "null"]
+        durationSeconds:
+          type: ["number", "null"]
+        pipelineStatus:
+          type: string
+          enum: [pending, running, completed, failed]
+        currentStage:
+          type: ["string", "null"]
+        transcript:
+          type: ["string", "null"]
+        comments:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/CommentData"
+        researchSummary:
+          type: ["string", "null"]
+        underratedScore:
+          type: ["number", "null"]
+        underratedExplanation:
+          type: ["string", "null"]
+        articleAngles:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ArticleAngle"
+        hasArticle:
+          type: boolean
+        hasPublishedArticle:
+          type: boolean
+        hasSocialContent:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - youtubeUrl
+        - youtubeId
+        - pipelineStatus
+        - hasArticle
+        - hasPublishedArticle
+        - hasSocialContent
+        - createdAt
+        - updatedAt
+
+    ProjectInput:
+      type: object
+      properties:
+        youtubeUrl:
+          type: string
+      required:
+        - youtubeUrl
+
+    Article:
+      type: object
+      properties:
+        id:
+          type: number
+        projectId:
+          type: number
+        headline:
+          type: ["string", "null"]
+        content:
+          type: ["string", "null"]
+        slug:
+          type: ["string", "null"]
+        published:
+          type: boolean
+        publishedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - projectId
+        - published
+        - createdAt
+        - updatedAt
+
+    ArticleUpdate:
+      type: object
+      properties:
+        headline:
+          type: string
+        content:
+          type: string
+
+    PublicArticle:
+      type: object
+      properties:
+        article:
+          $ref: "#/components/schemas/Article"
+        project:
+          $ref: "#/components/schemas/Project"
+      required:
+        - article
+        - project
+
+    SocialContent:
+      type: object
+      properties:
+        id:
+          type: number
+        projectId:
+          type: number
+        twitterThread:
+          type: ["string", "null"]
+        instagramCaption:
+          type: ["string", "null"]
+        teaserBlurb:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - projectId
+        - createdAt
+        - updatedAt
+
+    DashboardStats:
+      type: object
+      properties:
+        totalProjects:
+          type: number
+        publishedArticles:
+          type: number
+        avgUnderratedScore:
+          type: ["number", "null"]
+        recentProjects:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+      required:
+        - totalProjects
+        - publishedArticles
+        - recentProjects
