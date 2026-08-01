@@ -1,0 +1,333 @@
+Build a full-stack editorial website and private research dashboard called:
+
+The Underrated Comedy Project
+
+PURPOSE
+
+The project discovers and documents stand-up comedy specials that deserved a larger audience.
+
+The public website publishes thoughtful articles about overlooked, forgotten, or underappreciated stand-up specials.
+
+The private dashboard allows an editor to submit YouTube links, research specials, score candidates, generate article drafts, approve content, publish articles, and track results.
+
+BRAND POSITIONING
+
+Tagline:
+
+Finding stand-up specials that deserved a bigger audience.
+
+Editorial statement:
+
+We are not reviewing what just came out. We are preserving what deserves another audience.
+
+The design should feel like a respected entertainment archive or independent film journal.
+
+It should not look like a comedy club, meme page, AI startup, or loud entertainment-news website.
+
+Use a clean editorial design with cream, charcoal, muted red, dark navy, and restrained typography.
+
+PUBLIC WEBSITE
+
+Build:
+
+1. Homepage
+2. Latest discoveries section
+3. Individual article pages
+4. Comedian profile pages
+5. Special profile pages
+6. Curated list pages
+7. Search and filtering
+8. Newsletter signup
+9. About page
+10. Editorial methodology page
+11. Disclosure policy
+12. Contact page
+
+Each special profile should include:
+
+- Special title
+- Comedian
+- Release year
+- Watch link
+- Embedded video when permitted
+- Underrated Score
+- Editorial classification
+- Article
+- Related specials
+- Who should watch it
+- Reasons it remains worth watching
+
+EDITORIAL CLASSIFICATIONS
+
+Allow editors to assign:
+
+- Certified Underrated
+- Hidden Gem
+- Deserved Better
+- Certified Rewatchable
+- Comedian’s Comedian
+- Forgotten Favorite
+- Worth Another Audience
+
+PRIVATE ADMIN DASHBOARD
+
+Require secure authentication.
+
+Build these sections:
+
+1. Candidate Inbox
+2. Add Candidate
+3. Research Queue
+4. Drafts
+5. Awaiting Approval
+6. Published Articles
+7. Content Results
+8. Editorial Memory
+9. Settings
+
+CANDIDATE ENTRY
+
+Allow an editor to enter:
+
+- YouTube URL
+- Comedian name
+- Special title
+- Release year
+- Personal notes
+- Suggested article angle
+
+Attempt to retrieve available YouTube metadata through approved APIs.
+
+Do not scrape or bypass platform restrictions.
+
+DATABASE
+
+Create database tables for:
+
+- Users
+- Comedians
+- Specials
+- Candidates
+- Research packets
+- Scores
+- Articles
+- Article revisions
+- Sources
+- Social assets
+- Performance metrics
+- Editorial insights
+- Newsletter subscribers
+
+UNDERRATED SCORE
+
+Calculate a score out of 100:
+
+Comedy distinction: 25 points
+Audience enthusiasm: 20 points
+Lack of meaningful coverage: 15 points
+Shelf life: 15 points
+Career or release context: 10 points
+Discoverability opportunity: 10 points
+Editorial confidence: 5 points
+
+The AI may recommend scores, but the editor must be able to change every score manually.
+
+AI RESEARCH WORKFLOW
+
+Create an AI-assisted research function.
+
+When the editor clicks Research Candidate:
+
+1. Review available video metadata.
+2. Review a supplied transcript if one is available.
+3. Analyze supplied or legally retrieved public comments.
+4. Research the comic, release, career context, and existing coverage using approved search APIs.
+5. Save every source URL and source title.
+6. Separate verified facts from analysis.
+7. Flag unsupported claims.
+8. Create a structured research packet.
+
+The research packet should contain:
+
+- Verified factual summary
+- Career context
+- Release context
+- Existing coverage
+- Viewer reaction themes
+- Distinctive comedic qualities
+- Why it may have been overlooked
+- Ideal audience
+- Comparable performers
+- Potential article angles
+- Claims requiring human verification
+- Complete source list
+
+Never invent facts, quotes, credits, statistics, reviews, or audience comments.
+
+ARTICLE GENERATOR
+
+Allow the editor to select an article format:
+
+- Full special review
+- Why it deserves another audience
+- Comedian profile
+- Craft analysis
+- Curated list
+- Watch-this-next recommendation
+- Comedy history article
+
+Generate:
+
+- Five headline options
+- Suggested search title
+- Meta description
+- Opening hook
+- 900-to-1,500-word article
+- Key takeaway box
+- Watch link call to action
+- Sources
+- Disclosure note when required
+
+Writing style:
+
+Intelligent
+Conversational
+Specific
+Curious
+Respectful
+Editorial rather than promotional
+
+Avoid:
+
+Generic praise
+Clickbait
+Fake enthusiasm
+Marketing clichés
+Unsupported declarations
+Overuse of adjectives
+AI-sounding summaries
+
+HUMAN APPROVAL
+
+AI-generated work must never publish automatically.
+
+Include:
+
+- Edit button
+- Revise with instructions
+- Approve
+- Reject
+- Save draft
+- Publish
+- Schedule publication
+
+Maintain revision history.
+
+SOCIAL REPURPOSING
+
+After an article is approved, generate:
+
+- Facebook discussion post
+- LinkedIn craft-focused post
+- Newsletter version
+- YouTube Community post
+- Instagram carousel copy
+- 60-second narrated video script
+- Five short quote graphics
+- Three audience discussion questions
+
+Save these as drafts requiring approval.
+
+EDITORIAL MEMORY
+
+Create a section where the system stores approved editorial lessons such as:
+
+- Successful headline patterns
+- Article formats that retain readers
+- Topics that earn subscriptions
+- Comparisons that generate clicks
+- Phrases the editor dislikes
+- Corrections the editor repeatedly makes
+
+Do not allow the AI to change application code or editorial policies by itself.
+
+Use stored lessons only as guidance for future drafts.
+
+ANALYTICS
+
+Track:
+
+- Article page views
+- Average engagement time
+- Watch-link clicks
+- Newsletter signups
+- Shares
+- Referral sources
+- Best-performing article formats
+- Best-performing comedians
+- Best-performing headlines
+
+Create a monthly editorial report showing:
+
+- What worked
+- What underperformed
+- Emerging patterns
+- Suggested next articles
+- Suggested improvements
+
+SCHEDULED AUTOMATION
+
+Create a weekly scheduled job that:
+
+- Reviews unpublished candidates
+- Suggests the five strongest candidates
+- Generates preliminary article angles
+- Does not publish or contact anyone
+- Places recommendations in the private dashboard
+
+TECHNICAL REQUIREMENTS
+
+Use a modern full-stack architecture supported by Replit.
+
+Use Replit Database or PostgreSQL.
+
+Use environment secrets for all API keys.
+
+Build error handling and logging.
+
+Use modular services for:
+
+- YouTube metadata
+- Search
+- AI research
+- Article generation
+- Publishing
+- Analytics
+
+Use approved APIs and comply with platform terms.
+
+Add sample data so the application can be tested immediately.
+
+Before writing code, show me:
+
+1. Proposed architecture
+2. Database schema
+3. Page map
+4. AI workflow
+5. Required external APIs
+6. Estimated operating costs
+7. Phase One build plan
+
+Then build Phase One only:
+
+- Public homepage
+- Article page
+- Secure dashboard
+- Candidate entry
+- Research packet
+- Underrated Score
+- Article draft
+- Human approval
+- Manual publishing
+
+Do not build advanced scheduling, social publishing, or autonomous outreach until Phase One works.
