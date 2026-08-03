@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { useLocation } from "wouter";
-import { useAdminLogin } from "@workspace/api-client-react";
+import { useAdminLogin, getAdminMeQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function Login() {
   const [, setLocation] = useLocation();
   const login = useAdminLogin();
+  const queryClient = useQueryClient();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
@@ -13,6 +15,7 @@ export function Login() {
     setError("");
     try {
       await login.mutateAsync({ data: { password } });
+      await queryClient.invalidateQueries({ queryKey: getAdminMeQueryKey() });
       setLocation("/admin");
     } catch (err) {
       setError("Incorrect password.");
