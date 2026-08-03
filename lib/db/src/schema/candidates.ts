@@ -39,6 +39,7 @@ export const candidatesTable = pgTable("candidates", {
   youtubePublishedAt: text("youtube_published_at"),
   transcript: text("transcript"),
   comments: json("comments").$type<Array<{ author: string; text: string; likeCount: number }>>(),
+  sourceMaterial: text("source_material"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

@@ -30,7 +30,17 @@ export function StatusBadge({ status }: { status: string }) {
       badgeClass = "bg-gray-100 text-gray-800 border-transparent";
   }
 
-  const label = status.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const LABELS: Record<string, string> = {
+    inbox: 'New',
+    researching: 'Researching',
+    scoring: 'Research Complete',
+    drafting: 'Drafting',
+    awaiting_approval: 'Awaiting Approval',
+    approved: 'Approved',
+    published: 'Published',
+    rejected: 'Rejected',
+  };
+  const label = LABELS[status] || status.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
   return (
     <span className={`inline-flex items-center justify-center font-mono text-xs px-2 py-1 rounded-full border ${badgeClass}`}>

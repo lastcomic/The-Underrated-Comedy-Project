@@ -9,6 +9,7 @@ export function PublicArticle() {
   const { data, isLoading } = useGetPublicArticle(slug || "");
   const article = data?.article;
   const candidate = data?.candidate;
+  const sources = (data as any)?.sources as Array<{ id: number; url: string; title: string | null; publisher: string | null; pubDate: string | null; verified: boolean }> | undefined;
   const { data: stats } = useGetPublicStats();
 
   const subscribe = useSubscribeNewsletter();
@@ -128,9 +129,40 @@ export function PublicArticle() {
           </div>
         )}
 
-        <div className="mt-20 pt-8 border-t text-sm font-sans text-muted-foreground italic text-center">
-          Disclosure: This article was generated using a combination of editorial discretion, AI analysis of audience sentiment, and human review.
-        </div>
+        {sources && sources.length > 0 && (
+          <div className="mt-16 pt-8 border-t space-y-4">
+            <h3 className="font-mono text-xs uppercase tracking-wider text-muted-foreground font-bold">Sources</h3>
+            <ol className="space-y-2">
+              {sources.map((source, i) => (
+                <li key={source.id} className="flex items-start gap-3 font-sans text-sm">
+                  <span className="font-mono text-muted-foreground text-xs mt-0.5 w-5 flex-shrink-0">{i + 1}.</span>
+                  <div>
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-foreground hover:text-primary transition-colors underline underline-offset-2"
+                    >
+                      {source.title || source.url}
+                    </a>
+                    {(source.publisher || source.pubDate) && (
+                      <span className="text-muted-foreground ml-2">
+                        {[source.publisher, source.pubDate].filter(Boolean).join(", ")}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {(article as any)?.disclosureNote && (
+          <div className="mt-8 pt-6 border-t text-sm font-sans text-muted-foreground italic">
+            <span className="font-mono text-xs not-italic font-bold uppercase tracking-wider">Disclosure: </span>
+            {(article as any).disclosureNote}
+          </div>
+        )}
       </main>
 
       <section className="bg-secondary text-secondary-foreground py-20 px-6 mt-12">

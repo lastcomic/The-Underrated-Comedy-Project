@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, articlesTable, candidatesTable, scoresTable, newsletterSubscribersTable } from "@workspace/db";
+import { db, articlesTable, candidatesTable, scoresTable, newsletterSubscribersTable, sourcesTable } from "@workspace/db";
 import { eq, desc, count } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -61,13 +61,27 @@ router.get("/pub/articles/:slug", async (req, res): Promise<void> => {
     return;
   }
 
-  const [candidate] = await db.select().from(candidatesTable)
-    .where(eq(candidatesTable.id, article.candidateId));
+  const [candidate, sources] = await Promise.all([
+    db.select().from(candidatesTable).where(eq(candidatesTable.id, article.candidateId)).then(r => r[0]),
+    db.select().from(sourcesTable).where(eq(sourcesTable.candidateId, article.candidateId)),
+  ]);
 
   if (!candidate) {
     res.status(404).json({ error: "Candidate not found" });
     return;
   }
+
+  // Only expose verified or url-bearing sources on the public page; never private notes
+  const publicSources = sources
+    .filter(s => s.url && s.title)
+    .map(s => ({
+      id: s.id,
+      url: s.url,
+      title: s.title,
+      publisher: s.publisher,
+      pubDate: s.pubDate,
+      verified: s.verified,
+    }));
 
   res.json({
     article: {
@@ -81,6 +95,7 @@ router.get("/pub/articles/:slug", async (req, res): Promise<void> => {
       createdAt: candidate.createdAt.toISOString(),
       updatedAt: candidate.updatedAt.toISOString(),
     },
+    sources: publicSources,
   });
 });
 

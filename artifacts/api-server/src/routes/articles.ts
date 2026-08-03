@@ -106,6 +106,7 @@ router.patch("/candidates/:id/article/save", requireAuth, async (req, res): Prom
   const body = req.body as {
     headline?: string; searchTitle?: string; metaDescription?: string;
     openingHook?: string; content?: string; keyTakeaway?: string;
+    slug?: string; disclosureNote?: string;
   };
 
   const [article] = await db.select().from(articlesTable).where(eq(articlesTable.candidateId, candidateId));

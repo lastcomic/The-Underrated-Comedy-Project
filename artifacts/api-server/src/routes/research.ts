@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, candidatesTable, researchPacketsTable, sourcesTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and, isNotNull } from "drizzle-orm";
 import { requireAuth } from "../lib/auth";
 import { generateResearchPacket, recommendScore } from "../lib/ai";
 import { scoresTable } from "@workspace/db";
@@ -62,8 +62,10 @@ router.post("/candidates/:id/research", requireAuth, async (req, res): Promise<v
         claimsRequiringVerification: result.claimsRequiringVerification,
         updatedAt: new Date(),
       }).where(eq(researchPacketsTable.id, existingPacket.id));
-      // Delete old sources
-      await db.delete(sourcesTable).where(eq(sourcesTable.researchPacketId, existingPacket.id));
+      // Delete only AI-generated sources (those with researchPacketId set), keeping manually added ones
+      await db.delete(sourcesTable).where(
+        and(eq(sourcesTable.researchPacketId, existingPacket.id), isNotNull(sourcesTable.researchPacketId))
+      );
       packetId = existingPacket.id;
     } else {
       const [newPacket] = await db.insert(researchPacketsTable).values({
@@ -83,10 +85,10 @@ router.post("/candidates/:id/research", requireAuth, async (req, res): Promise<v
       packetId = newPacket.id;
     }
 
-    // Insert sources
+    // Insert AI-generated sources (set both candidateId and researchPacketId)
     if (result.sources.length > 0) {
       await db.insert(sourcesTable).values(
-        result.sources.map((s) => ({ researchPacketId: packetId, url: s.url, title: s.title }))
+        result.sources.map((s) => ({ candidateId, researchPacketId: packetId, url: s.url, title: s.title }))
       );
     }
 

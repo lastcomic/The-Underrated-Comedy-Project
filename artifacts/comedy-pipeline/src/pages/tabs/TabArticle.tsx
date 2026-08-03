@@ -43,7 +43,9 @@ export function TabArticle({ id, candidate }: { id: number, candidate: any }) {
     metaDescription: "",
     openingHook: "",
     content: "",
-    keyTakeaway: ""
+    keyTakeaway: "",
+    slug: "",
+    disclosureNote: "",
   });
 
   const initializedForId = useRef<number | null>(null);
@@ -59,7 +61,9 @@ export function TabArticle({ id, candidate }: { id: number, candidate: any }) {
         metaDescription: article.metaDescription || "",
         openingHook: article.openingHook || "",
         content: article.content || "",
-        keyTakeaway: article.keyTakeaway || ""
+        keyTakeaway: article.keyTakeaway || "",
+        slug: article.slug || "",
+        disclosureNote: article.disclosureNote || "",
       };
       setFormData(initial);
       lastSaved.current = initial;
@@ -185,9 +189,9 @@ export function TabArticle({ id, candidate }: { id: number, candidate: any }) {
               Publish
             </button>
           )}
-          {candidate.status === 'published' && (
+          {(candidate.status === 'approved' || candidate.status === 'published') && article.slug && (
             <a href={`/articles/${article.slug}`} target="_blank" className="px-4 py-2 bg-secondary text-secondary-foreground rounded font-medium hover:bg-secondary/90 text-sm">
-              View Live ↗
+              {candidate.status === 'published' ? 'View Live ↗' : 'Preview ↗'}
             </a>
           )}
         </div>
@@ -261,6 +265,28 @@ export function TabArticle({ id, candidate }: { id: number, candidate: any }) {
             name="keyTakeaway" value={formData.keyTakeaway} onChange={handleChange} onBlur={() => handleBlur('keyTakeaway')}
             className="w-full px-4 py-3 border border-primary/50 bg-primary/5 rounded font-serif text-lg focus:border-primary focus:outline-none min-h-[80px]"
           />
+        </div>
+
+        <div className="grid grid-cols-2 gap-6">
+          <div className="space-y-2">
+            <label className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              URL Slug
+              {article.slug && <span className="ml-2 normal-case font-sans text-muted-foreground/70">/articles/{article.slug}</span>}
+            </label>
+            <input 
+              name="slug" value={formData.slug} onChange={handleChange} onBlur={() => handleBlur('slug')}
+              className="w-full px-4 py-2 border rounded font-mono text-sm focus:border-primary focus:outline-none"
+              placeholder="auto-generated on publish"
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="font-mono text-xs uppercase tracking-wider text-muted-foreground">Disclosure</label>
+            <textarea 
+              name="disclosureNote" value={formData.disclosureNote} onChange={handleChange} onBlur={() => handleBlur('disclosureNote')}
+              className="w-full px-4 py-2 border rounded font-sans text-sm focus:border-primary focus:outline-none min-h-[60px]"
+              placeholder="Disclosure statement shown at the bottom of the public article"
+            />
+          </div>
         </div>
       </div>
     </div>

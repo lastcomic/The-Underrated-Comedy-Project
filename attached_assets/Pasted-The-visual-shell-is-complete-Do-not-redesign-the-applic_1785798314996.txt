@@ -1,0 +1,328 @@
+The visual shell is complete. Do not redesign the application.
+
+Your next job is to make one complete editorial workflow functional from beginning to end.
+
+Before changing code:
+
+1. Inspect the existing application.
+2. Identify the current framework, routes, components, database setup and authentication setup.
+3. Explain what is currently functional and what is only visual.
+4. Create a checkpoint.
+5. Present a concise implementation plan.
+
+Do not replace the existing framework or rebuild working pages.
+
+PHASE ONE GOAL
+
+An editor must be able to:
+
+1. Sign in securely.
+2. Paste a YouTube comedy-special URL.
+3. Enter basic information about the special.
+4. Save it as a candidate.
+5. Generate a structured research packet.
+6. Review and manually adjust an Underrated Score.
+7. Generate an article draft.
+8. Edit the draft.
+9. Approve it.
+10. Publish it manually to the public website.
+
+Nothing should publish automatically.
+
+DATABASE
+
+Use the existing database if one is already configured. Otherwise add a Replit PostgreSQL database.
+
+Create the minimum tables needed for:
+
+* users
+* comedians
+* specials
+* candidates
+* research_packets
+* research_sources
+* scores
+* articles
+* article_revisions
+
+Every record should include created_at and updated_at fields.
+
+CANDIDATE FORM
+
+Make the Add Candidate page functional.
+
+Fields:
+
+* YouTube URL, required
+* Comedian name, required
+* Special title, required
+* Release year, optional
+* Editor notes, optional
+* Suggested article angle, optional
+* Status
+
+Available statuses:
+
+* New
+* Researching
+* Research Complete
+* Drafting
+* Awaiting Approval
+* Approved
+* Published
+* Rejected
+
+After submission, save the candidate to the database and open its candidate detail page.
+
+CANDIDATE DETAIL PAGE
+
+Display:
+
+* Video URL
+* Embedded video when allowed
+* Comedian
+* Special title
+* Release year
+* Editor notes
+* Current status
+* Research packet
+* Underrated Score
+* Article draft
+* Sources
+* Revision history
+
+Include buttons for:
+
+* Save
+* Research Candidate
+* Generate Article
+* Approve
+* Reject
+* Publish
+
+Buttons must only appear when appropriate for the candidate’s current status.
+
+YOUTUBE INFORMATION
+
+Use the official YouTube Data API when an API key is available.
+
+Retrieve only information allowed by the official API, such as:
+
+* Video title
+* Channel
+* Description
+* Publication date
+* Available engagement statistics
+* Thumbnail
+
+Do not scrape YouTube or bypass restrictions.
+
+If no YouTube API key is configured, allow the editor to continue by entering information manually.
+
+AI RESEARCH
+
+Connect the app to the OpenAI API.
+
+Store the API key only as an environment secret.
+
+When Research Candidate is clicked, generate a structured research packet containing:
+
+* Verified factual summary
+* Career context
+* Release context
+* Existing media coverage
+* Viewer-reaction themes, only when actual comments are supplied or legally retrieved
+* Distinctive comedic qualities
+* Why the special may have been overlooked
+* Ideal audience
+* Comparable comedians
+* Five potential article angles
+* Claims requiring human verification
+* Source list
+
+IMPORTANT RESEARCH RULES
+
+* Never invent sources.
+* Never invent quotes.
+* Never invent viewer comments.
+* Never invent statistics, awards, dates or credits.
+* Clearly distinguish verified facts, editorial analysis and inference.
+* Every external factual claim must be connected to a saved source.
+* If sufficient evidence is unavailable, say so.
+* Do not treat the AI model’s memory as a verified source.
+
+For Phase One, add a manual source-entry interface where the editor can add:
+
+* Source title
+* Source URL
+* Publisher
+* Publication date
+* Relevant notes
+* Verified checkbox
+
+Allow the editor to paste transcripts or selected viewer comments manually into a clearly labeled source-material field.
+
+UNDERRATED SCORE
+
+Create seven editable score categories:
+
+* Comedy distinction: 0–25
+* Audience enthusiasm: 0–20
+* Lack of meaningful coverage: 0–15
+* Shelf life: 0–15
+* Career or release context: 0–10
+* Discoverability opportunity: 0–10
+* Editorial confidence: 0–5
+
+Show the total out of 100.
+
+AI may suggest each category score and provide a reason, but the editor must be able to change every score manually.
+
+Do not describe a special as Certified Underrated unless the final editor-approved score is at least 75.
+
+ARTICLE GENERATOR
+
+When Generate Article is clicked, use only:
+
+* The saved candidate information
+* The approved research packet
+* The approved sources
+* The manually supplied transcript or comments
+* The final Underrated Score
+
+Generate:
+
+* Five headline options
+* SEO title
+* Meta description
+* Article summary
+* 900-to-1,500-word article
+* Who should watch this
+* Why it deserves another audience
+* Watch-special call to action
+* Disclosure field
+* Source list
+
+Writing style:
+
+* Intelligent
+* Conversational
+* Specific
+* Curious
+* Respectful
+* Written like an independent comedy journal
+* Editorial rather than promotional
+
+Avoid:
+
+* Generic praise
+* Marketing clichés
+* Fake enthusiasm
+* Unsupported declarations
+* Excessive adjectives
+* Repetitive conclusions
+* Obvious AI phrasing
+
+ARTICLE EDITOR
+
+Create a functional article editor.
+
+The editor must be able to:
+
+* Change the headline
+* Edit the article
+* Change the excerpt
+* Change the slug
+* Edit the meta description
+* Add a disclosure
+* Save a draft
+* Preview the public article
+* Approve the article
+* Publish manually
+
+Save a revision whenever the article is substantially changed.
+
+PUBLIC ARTICLE PAGE
+
+The published page should display:
+
+* Headline
+* Comedian and special
+* Publication date
+* Editorial classification
+* Underrated Score
+* Article
+* Watch link
+* Sources
+* Disclosure, when present
+
+Do not expose private editor notes, internal scoring explanations or unverified research.
+
+AUTHENTICATION
+
+Protect the entire admin area.
+
+Only authenticated editors may:
+
+* Add candidates
+* View research
+* Generate articles
+* Approve articles
+* Publish articles
+* View internal notes
+
+The public website must remain accessible without signing in.
+
+TESTING
+
+Before declaring Phase One complete, test this exact path:
+
+1. Sign in.
+2. Add a sample candidate.
+3. Save it.
+4. Open its detail page.
+5. Add at least two sample sources.
+6. Generate a research packet.
+7. Adjust the Underrated Score.
+8. Generate an article.
+9. Edit and save it.
+10. Approve it.
+11. Publish it.
+12. Open the public article page while signed out.
+13. Confirm private notes are not publicly visible.
+
+Add automated tests for:
+
+* Authentication protection
+* Candidate creation
+* Score calculation
+* Article status transitions
+* Publishing permissions
+* Public article visibility
+* Prevention of public access to private research
+
+Do not build yet:
+
+* Automated social posting
+* Automated outreach
+* A weekly discovery agent
+* Comment scraping
+* Multiple AI agents
+* Payment processing
+* Performer accounts
+* Submission fees
+* Advanced analytics
+* Newsletter automation
+
+Finish and test the single editorial workflow first.
+
+At completion, provide:
+
+1. A list of completed functions
+2. A list of required secrets
+3. Instructions for testing the workflow
+4. Known limitations
+5. Tests that passed
+6. Any unfinished work
+
+Do not claim something works unless it has been tested.

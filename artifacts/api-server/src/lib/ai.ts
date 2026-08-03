@@ -11,9 +11,12 @@ function buildContext(candidate: Candidate) {
     .map((c) => `"${c.text}" (${c.likeCount} likes)`)
     .join("\n");
 
-  const transcriptSnippet = candidate.transcript
-    ? candidate.transcript.slice(0, 3000) + (candidate.transcript.length > 3000 ? "..." : "")
-    : "No transcript available.";
+  const manualMaterial = (candidate as any).sourceMaterial as string | null | undefined;
+  const transcriptSnippet = manualMaterial
+    ? manualMaterial.slice(0, 4000) + (manualMaterial.length > 4000 ? "..." : "")
+    : candidate.transcript
+      ? candidate.transcript.slice(0, 3000) + (candidate.transcript.length > 3000 ? "..." : "")
+      : "No transcript available.";
 
   const specialName = candidate.specialTitle || candidate.title || "Unknown Special";
   const comedianName = candidate.comedianName || candidate.channelName || "Unknown Comedian";

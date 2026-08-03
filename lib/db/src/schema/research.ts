@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, json, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, json, timestamp, boolean } from "drizzle-orm/pg-core";
 import { candidatesTable } from "./candidates";
 
 export const researchPacketsTable = pgTable("research_packets", {
@@ -21,9 +21,15 @@ export const researchPacketsTable = pgTable("research_packets", {
 
 export const sourcesTable = pgTable("sources", {
   id: serial("id").primaryKey(),
-  researchPacketId: integer("research_packet_id").notNull().references(() => researchPacketsTable.id, { onDelete: "cascade" }),
+  // candidateId is always set; researchPacketId is set only for AI-generated sources
+  candidateId: integer("candidate_id").references(() => candidatesTable.id, { onDelete: "cascade" }),
+  researchPacketId: integer("research_packet_id").references(() => researchPacketsTable.id, { onDelete: "cascade" }),
   url: text("url").notNull(),
   title: text("title"),
+  publisher: text("publisher"),
+  pubDate: text("pub_date"),
+  notes: text("notes"),
+  verified: boolean("verified").notNull().default(false),
   retrievedAt: timestamp("retrieved_at").notNull().defaultNow(),
 });
 
