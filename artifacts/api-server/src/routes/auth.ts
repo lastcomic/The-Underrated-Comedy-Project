@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, candidatesTable, articlesTable, newsletterSubscribersTable } from "@workspace/db";
 import { eq, count } from "drizzle-orm";
-import { requireAuth, getAdminPassword } from "../lib/auth";
+import { requireAuth, getAdminPassword, createAuthToken, revokeAuthToken, getTokenFromRequest, isValidToken } from "../lib/auth";
 import { desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -12,18 +12,23 @@ router.post("/admin/login", async (req, res): Promise<void> => {
     res.status(401).json({ authenticated: false });
     return;
   }
+  const token = createAuthToken();
   req.session.authenticated = true;
-  res.json({ authenticated: true });
+  res.json({ authenticated: true, token });
 });
 
 router.post("/admin/logout", (req, res): void => {
+  const token = getTokenFromRequest(req);
+  if (token) revokeAuthToken(token);
   req.session.destroy(() => {
     res.json({ authenticated: false });
   });
 });
 
 router.get("/admin/me", (req, res): void => {
-  res.json({ authenticated: !!req.session?.authenticated });
+  const token = getTokenFromRequest(req);
+  const authenticated = (token && isValidToken(token)) || !!req.session?.authenticated;
+  res.json({ authenticated });
 });
 
 router.get("/admin/stats", requireAuth, async (req, res): Promise<void> => {

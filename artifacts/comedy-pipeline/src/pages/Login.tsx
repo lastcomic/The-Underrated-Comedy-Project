@@ -14,7 +14,11 @@ export function Login() {
     e.preventDefault();
     setError("");
     try {
-      await login.mutateAsync({ data: { password } });
+      const result = await login.mutateAsync({ data: { password } });
+      // Store token for Authorization header — avoids iframe cookie issues
+      if (result && typeof result === 'object' && 'token' in result) {
+        localStorage.setItem('admin_token', result.token as string);
+      }
       await queryClient.invalidateQueries({ queryKey: getAdminMeQueryKey() });
       setLocation("/admin");
     } catch (err) {

@@ -19,6 +19,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
   const handleLogout = async () => {
     await logout.mutateAsync();
+    localStorage.removeItem('admin_token');
     window.location.href = "/";
   };
 
